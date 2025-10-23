@@ -68,6 +68,58 @@ top_posts = RequestStore.fetch(:top_posts) do
 end
 ```
 
+### Redis Caching (Optional)
+
+You can add Redis as a persistent cache layer. Think of it like this:
+
+```
+Your app → RequestStore (super fast, but cleared each request)
+         → Redis (fast, persists between requests)
+         → Database (slow)
+```
+
+#### Why bother?
+
+Say you call `User.find(123)` ten times in one request. Without RequestStore, that's ten Redis calls. With it, you get one Redis call and nine instant memory reads.
+
+And between requests? Redis keeps your data warm so you're not hitting the database every time.
+
+#### Setup
+
+```ruby
+# config/initializers/request_store.rb
+require 'redis'
+
+RequestStore.configure do |config|
+  config.redis_client = Redis.new(url: ENV['REDIS_URL'])
+  config.redis_enabled = true
+  config.redis_prefix = "myapp"
+  config.redis_ttl = 604800  # 1 week
+end
+```
+
+#### Example
+
+```ruby
+def current_user
+  RequestStore.fetch("user:#{session[:user_id]}") do
+    # Only runs if not in RequestStore or Redis
+    User.find(session[:user_id])
+  end
+end
+
+# First call in request: checks RequestStore (miss) → checks Redis → maybe hits DB
+# Second call in same request: instant memory lookup
+# First call in next request: checks RequestStore (miss) → hits Redis (no DB!)
+```
+
+#### Notes
+
+- RequestStore clears after every request (that's the point)
+- Redis sticks around between requests (default: 1 week)
+- Set `redis_ttl` to whatever makes sense (week, month, or nil for forever)
+- It fails gracefully - if Redis is down, you just get slower requests
+
 ### Rails 2 compatibility
 
 The gem includes a Railtie that will configure everything properly for Rails 3+

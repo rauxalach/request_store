@@ -21,4 +21,6 @@ Gem::Specification.new do |gem|
 
   gem.add_development_dependency "rake"
   gem.add_development_dependency "minitest", "~> 5.0"
+  gem.add_development_dependency "redis", ">= 4.0"
+  gem.add_development_dependency "mock_redis", "~> 0.36.0"
 end
